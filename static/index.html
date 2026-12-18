@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task for Developers</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="center">
+    <div class="card">
+      <h1>Task for Developers</h1>
+      <p class="sub">Log in or create a candidate account</p>
+
+      <div class="tabs">
+        <button class="tab active" id="loginTab" type="button">Login</button>
+        <button class="tab" id="signupTab" type="button">Sign up</button>
+      </div>
+
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" required>
+        <button class="primary" type="submit">Login</button>
+      </form>
+
+      <form id="signupForm" class="hidden">
+        <label for="signupName">Full name</label>
+        <input id="signupName" type="text" minlength="2" required>
+        <label for="signupEmail">Email</label>
+        <input id="signupEmail" type="email" required>
+        <label for="signupPassword">Password</label>
+        <input id="signupPassword" type="password" minlength="8" required>
+        <button class="primary" type="submit">Create account</button>
+      </form>
+
+      <div id="message" class="message"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    const loginForm = document.getElementById("loginForm");
+    const signupForm = document.getElementById("signupForm");
+    const loginTab = document.getElementById("loginTab");
+    const signupTab = document.getElementById("signupTab");
+    const message = document.getElementById("message");
+
+    function showMessage(text, type) {
+      message.textContent = text;
+      message.className = "message " + (type || "");
+    }
+
+    function showTab(tab) {
+      const isLogin = tab === "login";
+      loginForm.classList.toggle("hidden", !isLogin);
+      signupForm.classList.toggle("hidden", isLogin);
+      loginTab.classList.toggle("active", isLogin);
+      signupTab.classList.toggle("active", !isLogin);
+      showMessage("");
+    }
+    loginTab.onclick = () => showTab("login");
+    signupTab.onclick = () => showTab("signup");
+
+    // Log in, ask the server who we are, then open the right screen.
+    async function login(email, password) {
+      const data = await request("/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      localStorage.setItem("token", data.access_token);
+      const user = await getMe();
+      window.location.href = PAGES[user.role.name];
+    }
+
+    loginForm.onsubmit = async (event) => {
+      event.preventDefault();
+      showMessage("Logging in...");
+      try {
+        await login(
+          document.getElementById("loginEmail").value,
+          document.getElementById("loginPassword").value
+        );
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    };
+
+    signupForm.onsubmit = async (event) => {
+      event.preventDefault();
+      showMessage("Creating account...");
+      const email = document.getElementById("signupEmail").value;
+      const password = document.getElementById("signupPassword").value;
+      try {
+        await request("/signup", {
+          method: "POST",
+          body: JSON.stringify({
+            full_name: document.getElementById("signupName").value,
+            email,
+            password,
+          }),
+        });
+        await login(email, password); // log in straight after signing up
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    };
+
+    // Already logged in? Skip the form.
+    if (getToken()) {
+      getMe().then((user) => (window.location.href = PAGES[user.role.name])).catch(() => localStorage.removeItem("token"));
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Candidate - Task for Developers</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">Task for Developers</span>
+    <span class="who">
+      <span id="userName"></span><span class="badge">Candidate</span>
+      <button class="logout" onclick="logout()">Logout</button>
+    </span>
+  </div>
+
+  <main>
+    <h1 id="welcome"></h1>
+    <p class="sub">This is your candidate dashboard.</p>
+
+    <div class="panel">
+      <h2>My Tasks</h2>
+      <p class="empty">Tasks assigned to you by HR will appear here.</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>requireRole("candidate").then((user) => user && showUser(user));</script>
+</body>
+</html>

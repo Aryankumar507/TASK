@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HR - Task for Developers</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">Task for Developers</span>
+    <span class="who">
+      <span id="userName"></span><span class="badge hr">HR</span>
+      <button class="logout" onclick="logout()">Logout</button>
+    </span>
+  </div>
+
+  <main>
+    <h1 id="welcome"></h1>
+    <p class="sub">This is your HR dashboard.</p>
+
+    <div class="panel">
+      <h2>Create &amp; Assign Tasks</h2>
+      <p class="empty">You will create tasks and assign them to candidates here.</p>
+    </div>
+    <div class="panel">
+      <h2>Submissions to Review</h2>
+      <p class="empty">Links submitted by candidates will appear here for you to verify.</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>requireRole("hr").then((user) => user && showUser(user));</script>
+</body>
+</html>
