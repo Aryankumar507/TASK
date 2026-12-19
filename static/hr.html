@@ -17,19 +17,167 @@
 
   <main>
     <h1 id="welcome"></h1>
-    <p class="sub">This is your HR dashboard.</p>
+    <p class="sub">HR dashboard</p>
 
+    <!-- 1. Create and assign a task -->
     <div class="panel">
-      <h2>Create &amp; Assign Tasks</h2>
-      <p class="empty">You will create tasks and assign them to candidates here.</p>
+      <h2>Create &amp; Assign Task</h2>
+      <form id="createForm">
+        <label for="title">Task title</label>
+        <input id="title" type="text" minlength="3" maxlength="150" required>
+
+        <label for="description">Description</label>
+        <textarea id="description" rows="3" minlength="5" maxlength="2000" required></textarea>
+
+        <div class="row">
+          <div>
+            <label for="deadline">Deadline (optional)</label>
+            <input id="deadline" type="date">
+          </div>
+        </div>
+
+        <label>Assign to <button type="button" class="link-btn" id="selectAll">Select all</button></label>
+        <div class="checklist" id="candidateList"></div>
+
+        <button class="primary" type="submit">Assign task</button>
+        <div class="message" id="createMessage"></div>
+      </form>
     </div>
+
+    <!-- 2. Submissions waiting for review -->
     <div class="panel">
       <h2>Submissions to Review</h2>
-      <p class="empty">Links submitted by candidates will appear here for you to verify.</p>
+      <div id="reviewBox"></div>
+    </div>
+
+    <!-- 3. Everything -->
+    <div class="panel">
+      <h2>All Assigned Tasks</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Task</th><th>Candidate</th><th>Status</th><th>Submission</th><th>Your review</th></tr></thead>
+          <tbody id="allBody"></tbody>
+        </table>
+      </div>
     </div>
   </main>
 
   <script src="/app.js"></script>
-  <script>requireRole("hr").then((user) => user && showUser(user));</script>
+  <script>
+    const createForm = document.getElementById("createForm");
+    const candidateList = document.getElementById("candidateList");
+    const createMessage = document.getElementById("createMessage");
+    const reviewBox = document.getElementById("reviewBox");
+    const allBody = document.getElementById("allBody");
+
+    // ----- Candidates (checkbox list) -----
+    async function loadCandidates() {
+      const candidates = await request("/candidates");
+      if (candidates.length === 0) {
+        candidateList.innerHTML = '<p class="empty">No candidates have signed up yet.</p>';
+        return;
+      }
+      candidateList.innerHTML = candidates.map((c) => `
+        <label class="check">
+          <input type="checkbox" value="${c.id}">
+          ${escapeHtml(c.full_name)} <span class="muted">(${escapeHtml(c.email)})</span>
+        </label>`).join("");
+    }
+
+    document.getElementById("selectAll").onclick = () => {
+      const boxes = candidateList.querySelectorAll("input[type=checkbox]");
+      const allChecked = [...boxes].every((box) => box.checked);
+      boxes.forEach((box) => (box.checked = !allChecked));
+    };
+
+    // ----- Create + assign -----
+    createForm.onsubmit = async (event) => {
+      event.preventDefault();
+      const ids = [...candidateList.querySelectorAll("input:checked")].map((box) => Number(box.value));
+      if (ids.length === 0) return setMessage(createMessage, "Select at least one candidate.", "error");
+
+      try {
+        const result = await request("/tasks", {
+          method: "POST",
+          body: JSON.stringify({
+            title: document.getElementById("title").value,
+            description: document.getElementById("description").value,
+            deadline: document.getElementById("deadline").value || null,
+            candidate_ids: ids,
+          }),
+        });
+        setMessage(createMessage, "Task assigned to " + result.length + " candidate(s).", "success");
+        createForm.reset();
+        loadAssignments();
+      } catch (error) {
+        setMessage(createMessage, error.message, "error");
+      }
+    };
+
+    // ----- Review + table -----
+    function reviewCard(a) {
+      return `
+        <div class="item">
+          <div class="item-head"><strong>${escapeHtml(a.task.title)}</strong>${statusBadge(a.status)}</div>
+          <p class="muted">Candidate: ${escapeHtml(a.candidate.full_name)} - Submitted: ${formatDateTime(a.submitted_at)}</p>
+          <p>${linkTag(a.submission_link, "Open submitted link &#8599;")}</p>
+          ${a.submission_note ? `<p class="note">${escapeHtml(a.submission_note)}</p>` : ""}
+          <textarea id="comment-${a.id}" rows="3" placeholder="Write your review of the project..."></textarea>
+          <div class="actions">
+            <button class="btn green" data-id="${a.id}" data-status="completed">Mark completed</button>
+            <button class="btn red" data-id="${a.id}" data-status="rejected">Reject</button>
+          </div>
+          <div class="message error" id="msg-${a.id}"></div>
+        </div>`;
+    }
+
+    function tableRow(a) {
+      return `
+        <tr>
+          <td>${escapeHtml(a.task.title)}<div class="muted">${a.task.deadline ? "Due " + a.task.deadline : ""}</div></td>
+          <td>${escapeHtml(a.candidate.full_name)}</td>
+          <td>${statusBadge(a.status)}</td>
+          <td>${a.submission_link ? linkTag(a.submission_link, "Open link") : "-"}</td>
+          <td>${a.review_comment ? escapeHtml(a.review_comment) : "-"}</td>
+        </tr>`;
+    }
+
+    async function loadAssignments() {
+      const items = await request("/assignments");
+      const waiting = items.filter((a) => a.status === "submitted");
+
+      reviewBox.innerHTML = waiting.length
+        ? waiting.map(reviewCard).join("")
+        : '<p class="empty">No submissions waiting for review.</p>';
+
+      allBody.innerHTML = items.length
+        ? items.map(tableRow).join("")
+        : '<tr><td colspan="5" class="empty">No tasks assigned yet.</td></tr>';
+    }
+
+    reviewBox.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-id]");
+      if (!button) return;
+      const id = button.dataset.id;
+      const comment = document.getElementById("comment-" + id).value;
+      try {
+        await request(`/assignments/${id}/review`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: button.dataset.status, comment }),
+        });
+        loadAssignments();
+      } catch (error) {
+        document.getElementById("msg-" + id).textContent = error.message;
+      }
+    });
+
+    // ----- Start -----
+    requireRole("hr").then((user) => {
+      if (!user) return;
+      showUser(user);
+      loadCandidates();
+      loadAssignments();
+    });
+  </script>
 </body>
 </html>

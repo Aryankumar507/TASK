@@ -17,15 +17,78 @@
 
   <main>
     <h1 id="welcome"></h1>
-    <p class="sub">This is your candidate dashboard.</p>
+    <p class="sub">Your assigned tasks. Submit the link of your work (GitHub, live demo, etc.).</p>
 
     <div class="panel">
       <h2>My Tasks</h2>
-      <p class="empty">Tasks assigned to you by HR will appear here.</p>
+      <div id="taskBox"></div>
     </div>
   </main>
 
   <script src="/app.js"></script>
-  <script>requireRole("candidate").then((user) => user && showUser(user));</script>
+  <script>
+    const taskBox = document.getElementById("taskBox");
+
+    function taskCard(a) {
+      // A candidate can submit when the task is new, or after HR rejected it.
+      const canSubmit = a.status === "assigned" || a.status === "rejected";
+
+      const review = a.review_comment
+        ? `<div class="review ${a.status}"><strong>HR review:</strong> ${escapeHtml(a.review_comment)}</div>`
+        : "";
+
+      const submitted = a.submission_link && !canSubmit
+        ? `<p>Your submission: ${linkTag(a.submission_link, escapeHtml(a.submission_link))}</p>`
+        : "";
+
+      const form = canSubmit
+        ? `<form data-id="${a.id}">
+             <input type="url" name="link" placeholder="https://github.com/you/project" required>
+             <input type="text" name="note" placeholder="Note for HR (optional)" maxlength="500">
+             <button class="btn" type="submit">${a.status === "rejected" ? "Resubmit" : "Submit link"}</button>
+             <div class="message error"></div>
+           </form>`
+        : "";
+
+      return `
+        <div class="item">
+          <div class="item-head"><strong>${escapeHtml(a.task.title)}</strong>${statusBadge(a.status)}</div>
+          <p>${escapeHtml(a.task.description)}</p>
+          <p class="muted">${a.task.deadline ? "Deadline: " + a.task.deadline : "No deadline"}</p>
+          ${submitted}${review}${form}
+        </div>`;
+    }
+
+    async function loadTasks() {
+      const items = await request("/my-assignments");
+      taskBox.innerHTML = items.length
+        ? items.map(taskCard).join("")
+        : '<p class="empty">No tasks assigned to you yet. Check back later.</p>';
+    }
+
+    taskBox.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const message = form.querySelector(".message");
+      try {
+        await request(`/assignments/${form.dataset.id}/submit`, {
+          method: "POST",
+          body: JSON.stringify({
+            link: form.elements.link.value,
+            note: form.elements.note.value || null,
+          }),
+        });
+        loadTasks();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+
+    requireRole("candidate").then((user) => {
+      if (!user) return;
+      showUser(user);
+      loadTasks();
+    });
+  </script>
 </body>
 </html>
