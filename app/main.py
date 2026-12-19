@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import crud, models  # noqa: F401  (models must be imported to create tables)
 from app.database import Base, SessionLocal, engine
-from app.routers import auth
+from app.routers import auth, tasks
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -21,6 +21,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Task for Developers", lifespan=lifespan)
 app.include_router(auth.router, prefix="/api")
+app.include_router(tasks.router, prefix="/api")
 
 # The UI. Must come last so it does not hide the /api routes.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

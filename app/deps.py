@@ -29,8 +29,14 @@ def get_current_user(
     return user
 
 
-def require_hr(user: User = Depends(get_current_user)) -> User:
-    """Use on HR-only routes: Depends(require_hr)."""
-    if user.role.name != RoleName.HR.value:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only HR can do this.")
-    return user
+def _require_role(role: RoleName):
+    def checker(user: User = Depends(get_current_user)) -> User:
+        if user.role.name != role.value:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Only {role.value} can do this.")
+        return user
+
+    return checker
+
+
+require_hr = _require_role(RoleName.HR)  # use on HR-only routes: Depends(require_hr)
+require_candidate = _require_role(RoleName.CANDIDATE)
