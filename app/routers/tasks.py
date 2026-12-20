@@ -60,6 +60,19 @@ def review_assignment(
     return crud.review_assignment(db, assignment, data.status, data.comment)
 
 
+@router.delete("/assignments/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_assignment(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_hr),
+):
+    """HR: delete an assigned task (works at any status)."""
+    assignment = crud.get_assignment(db, assignment_id)
+    if assignment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Assignment not found.")
+    crud.delete_assignment(db, assignment)
+
+
 # ---------------- Candidate ----------------
 @router.get("/my-assignments", response_model=list[AssignmentResponse])
 def my_assignments(db: Session = Depends(get_db), candidate: User = Depends(require_candidate)):

@@ -112,3 +112,15 @@ def review_assignment(db: Session, assignment: Assignment, status: str, comment:
     db.commit()
     db.refresh(assignment)
     return assignment
+
+
+def delete_assignment(db: Session, assignment: Assignment) -> None:
+    """Delete one assignment. If it was the task's last assignment, delete the task too."""
+    task_id = assignment.task_id
+    db.delete(assignment)
+    db.flush()
+
+    still_assigned = db.scalar(select(Assignment.id).where(Assignment.task_id == task_id).limit(1))
+    if still_assigned is None:
+        db.delete(db.get(Task, task_id))
+    db.commit()

@@ -103,3 +103,5 @@ a { color: #4f46e5; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
 th { color: #6b7280; font-size: 12px; text-transform: uppercase; }
+
+.btn.small { padding: 6px 12px; font-size: 13px; }

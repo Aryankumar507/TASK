@@ -55,10 +55,11 @@
       <h2>All Assigned Tasks</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Task</th><th>Candidate</th><th>Status</th><th>Submission</th><th>Your review</th></tr></thead>
+          <thead><tr><th>Task</th><th>Candidate</th><th>Status</th><th>Submission</th><th>Your review</th><th>Action</th></tr></thead>
           <tbody id="allBody"></tbody>
         </table>
       </div>
+      <div class="message error" id="tableMessage"></div>
     </div>
   </main>
 
@@ -139,6 +140,7 @@
           <td>${statusBadge(a.status)}</td>
           <td>${a.submission_link ? linkTag(a.submission_link, "Open link") : "-"}</td>
           <td>${a.review_comment ? escapeHtml(a.review_comment) : "-"}</td>
+          <td><button class="btn red small" data-delete="${a.id}">Delete</button></td>
         </tr>`;
     }
 
@@ -152,7 +154,7 @@
 
       allBody.innerHTML = items.length
         ? items.map(tableRow).join("")
-        : '<tr><td colspan="5" class="empty">No tasks assigned yet.</td></tr>';
+        : '<tr><td colspan="6" class="empty">No tasks assigned yet.</td></tr>';
     }
 
     reviewBox.addEventListener("click", async (event) => {
@@ -168,6 +170,20 @@
         loadAssignments();
       } catch (error) {
         document.getElementById("msg-" + id).textContent = error.message;
+      }
+    });
+
+    // ----- Delete an assignment -----
+    allBody.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-delete]");
+      if (!button) return;
+      if (!confirm("Delete this assigned task? This also removes the candidate's submission and your review.")) return;
+      try {
+        await request("/assignments/" + button.dataset.delete, { method: "DELETE" });
+        setMessage(document.getElementById("tableMessage"), "");
+        loadAssignments();
+      } catch (error) {
+        setMessage(document.getElementById("tableMessage"), error.message, "error");
       }
     });
 
